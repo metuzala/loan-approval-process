@@ -1,4 +1,4 @@
-package com.coopbank.practice.loan_approval_process.enums;
+package com.coopbank.practice.loanapproval.enums;
 
 public enum RejectionReason {
     CUSTOMER_TOO_OLD,

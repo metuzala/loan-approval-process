@@ -1,8 +1,10 @@
-package com.coopbank.practice.loan_approval_process.entity;
+package com.coopbank.practice.loanapproval.entity;
 
-import com.coopbank.practice.loan_approval_process.enums.LoanStatus;
-import com.coopbank.practice.loan_approval_process.enums.RejectionReason;
+import com.coopbank.practice.loanapproval.enums.LoanStatus;
+import com.coopbank.practice.loanapproval.enums.RejectionReason;
 import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
@@ -11,6 +13,9 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "loan_application")
+@Getter
+@Setter
+@NoArgsConstructor
 public class LoanApplication {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -55,9 +60,6 @@ public class LoanApplication {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
-    public LoanApplication() {
-    }
-
     @PrePersist
     public void prePersist() {
         LocalDateTime now = LocalDateTime.now();
@@ -73,91 +75,4 @@ public class LoanApplication {
         this.updatedAt = LocalDateTime.now();
     }
 
-    public Long getId() {
-        return id;
-    }
-
-    public String getFirstName() {
-        return firstName;
-    }
-
-    public void setFirstName(String firstName) {
-        this.firstName = firstName;
-    }
-
-    public String getLastName() {
-        return lastName;
-    }
-
-    public void setLastName(String lastName) {
-        this.lastName = lastName;
-    }
-
-    public String getPersonalCode() {
-        return personalCode;
-    }
-
-    public void setPersonalCode(String personalCode) {
-        this.personalCode = personalCode;
-    }
-
-    public Integer getLoanPeriodMonths() {
-        return loanPeriodMonths;
-    }
-
-    public void setLoanPeriodMonths(Integer loanPeriodMonths) {
-        this.loanPeriodMonths = loanPeriodMonths;
-    }
-
-    public BigDecimal getInterestMargin() {
-        return interestMargin;
-    }
-
-    public void setInterestMargin(BigDecimal interestMargin) {
-        this.interestMargin = interestMargin;
-    }
-
-    public BigDecimal getBaseInterestRate() {
-        return baseInterestRate;
-    }
-
-    public void setBaseInterestRate(BigDecimal baseInterestRate) {
-        this.baseInterestRate = baseInterestRate;
-    }
-
-    public BigDecimal getLoanAmount() {
-        return loanAmount;
-    }
-
-    public void setLoanAmount(BigDecimal loanAmount) {
-        this.loanAmount = loanAmount;
-    }
-
-    public LocalDate getFirstPaymentDate() {
-        return firstPaymentDate;
-    }
-
-    public void setFirstPaymentDate(LocalDate firstPaymentDate) {
-        this.firstPaymentDate = firstPaymentDate;
-    }
-
-    public LoanStatus getStatus() {
-        return status;
-    }
-
-    public void setStatus(LoanStatus status) {
-        this.status = status;
-    }
-
-    public RejectionReason getRejectionReason() {
-        return rejectionReason;
-    }
-
-    public LocalDateTime getCreatedAt() {
-        return createdAt;
-    }
-
-    public LocalDateTime getUpdatedAt() {
-        return updatedAt;
-    }
 }

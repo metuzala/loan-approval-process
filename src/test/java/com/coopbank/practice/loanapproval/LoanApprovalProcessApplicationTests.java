@@ -1,4 +1,4 @@
-package com.coopbank.practice.loan_approval_process;
+package com.coopbank.practice.loanapproval;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
