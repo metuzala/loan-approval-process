@@ -5,6 +5,7 @@ import com.coopbank.practice.loanapproval.entity.LoanApplication;
 import com.coopbank.practice.loanapproval.enums.LoanStatus;
 import com.coopbank.practice.loanapproval.enums.RejectionReason;
 import com.coopbank.practice.loanapproval.exception.BusinessException;
+import com.coopbank.practice.loanapproval.exception.NotFoundException;
 import com.coopbank.practice.loanapproval.repository.LoanApplicationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,6 +23,30 @@ public class LoanApplicationService {
 
     @Value("${loan.max-age}")
     private int maxAge;
+
+    public LoanApplication getApplication(Long id) {
+        return loanApplicationRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Loan application not found: " + id));
+    }
+
+    public LoanApplication approve(Long id) {
+        LoanApplication application = getApplication(id);
+        if (application.getStatus() != LoanStatus.IN_REVIEW) {
+            throw new BusinessException("Cannot approve application with status: " + application.getStatus());
+        }
+        application.setStatus(LoanStatus.APPROVED);
+        return loanApplicationRepository.save(application);
+    }
+
+    public LoanApplication reject(Long id, RejectionReason reason) {
+        LoanApplication application = getApplication(id);
+        if (application.getStatus() != LoanStatus.IN_REVIEW) {
+            throw new BusinessException("Cannot reject application with status: " + application.getStatus());
+        }
+        application.setStatus(LoanStatus.REJECTED);
+        application.setRejectionReason(reason);
+        return loanApplicationRepository.save(application);
+    }
 
     public LoanApplication submitApplication(CreateLoanApplicationRequest request) {
         if (loanApplicationRepository.existsByPersonalCodeAndStatusIn(

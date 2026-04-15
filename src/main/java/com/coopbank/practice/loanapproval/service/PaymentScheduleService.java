@@ -23,6 +23,10 @@ public class PaymentScheduleService {
 
     private final PaymentScheduleRepository paymentScheduleRepository;
 
+    public List<PaymentScheduleEntry> getSchedule(Long loanApplicationId) {
+        return paymentScheduleRepository.findByLoanApplicationIdOrderByInstallmentNumberAsc(loanApplicationId);
+    }
+
     @Transactional
     public void generateSchedule(LoanApplication loanApplication) {
         paymentScheduleRepository.deleteByLoanApplicationId(loanApplication.getId());

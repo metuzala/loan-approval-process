@@ -3,6 +3,8 @@ package com.coopbank.practice.loanapproval.controller;
 import com.coopbank.practice.loanapproval.ContainerConfig;
 import com.coopbank.practice.loanapproval.dto.CreateLoanApplicationRequest;
 import com.coopbank.practice.loanapproval.dto.LoanApplicationResponse;
+import com.coopbank.practice.loanapproval.dto.PaymentScheduleEntryResponse;
+import com.coopbank.practice.loanapproval.dto.RejectLoanRequest;
 import com.coopbank.practice.loanapproval.enums.LoanStatus;
 import com.coopbank.practice.loanapproval.enums.RejectionReason;
 import org.junit.jupiter.api.BeforeEach;
@@ -11,12 +13,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.testcontainers.context.ImportTestcontainers;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -125,5 +129,89 @@ class LoanApplicationControllerTest {
                 .toBodilessEntity();
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void getById_existingApplication_returns200() {
+        LoanApplicationResponse created = submit("49001011234");
+
+        ResponseEntity<LoanApplicationResponse> response = restClient.get()
+                .uri("/api/loan-applications/{id}", created.getId())
+                .retrieve()
+                .toEntity(LoanApplicationResponse.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody().getId()).isEqualTo(created.getId());
+    }
+
+    @Test
+    void getPaymentSchedule_returnsEntriesForLoanPeriod() {
+        LoanApplicationResponse created = submit("49002021234");
+
+        ResponseEntity<List<PaymentScheduleEntryResponse>> response = restClient.get()
+                .uri("/api/loan-applications/{id}/payment-schedule", created.getId())
+                .retrieve()
+                .toEntity(new ParameterizedTypeReference<>() {});
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).hasSize(24);
+        assertThat(response.getBody().getFirst().getInstallmentNumber()).isEqualTo(1);
+        assertThat(response.getBody().getFirst().getRemainingBalance()).isPositive();
+        assertThat(response.getBody().getLast().getRemainingBalance()).isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
+    @Test
+    void approve_inReview_returnsApproved() {
+        LoanApplicationResponse created = submit("49003031234");
+
+        ResponseEntity<LoanApplicationResponse> response = restClient.post()
+                .uri("/api/loan-applications/{id}/approve", created.getId())
+                .retrieve()
+                .toEntity(LoanApplicationResponse.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody().getStatus()).isEqualTo(LoanStatus.APPROVED);
+    }
+
+    @Test
+    void approve_notInReview_returns400() {
+        LoanApplicationResponse created = submit("49004041234");
+        restClient.post().uri("/api/loan-applications/{id}/approve", created.getId())
+                .retrieve().toBodilessEntity();
+
+        ResponseEntity<Void> response = restClient.post()
+                .uri("/api/loan-applications/{id}/approve", created.getId())
+                .retrieve()
+                .toBodilessEntity();
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void reject_inReview_returnsRejected() {
+        LoanApplicationResponse created = submit("49005051234");
+        RejectLoanRequest rejectRequest = new RejectLoanRequest();
+        rejectRequest.setRejectionReason(RejectionReason.MANUAL_REJECTION);
+
+        ResponseEntity<LoanApplicationResponse> response = restClient.post()
+                .uri("/api/loan-applications/{id}/reject", created.getId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(rejectRequest)
+                .retrieve()
+                .toEntity(LoanApplicationResponse.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody().getStatus()).isEqualTo(LoanStatus.REJECTED);
+        assertThat(response.getBody().getRejectionReason()).isEqualTo(RejectionReason.MANUAL_REJECTION);
+    }
+
+    private LoanApplicationResponse submit(String personalCode) {
+        return restClient.post()
+                .uri("/api/loan-applications")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(validRequest(personalCode))
+                .retrieve()
+                .toEntity(LoanApplicationResponse.class)
+                .getBody();
     }
 }
