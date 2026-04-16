@@ -53,4 +53,10 @@ public class LoanApplicationController {
     public LoanApplicationResponse reject(@PathVariable Long id, @Valid @RequestBody RejectLoanRequest request) {
         return loanApplicationMapper.toResponse(loanApplicationService.reject(id, request.getRejectionReason()));
     }
+
+    @PostMapping("/{id}/regenerate-schedule")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void regenerateSchedule(@PathVariable Long id) {
+        loanApplicationService.regenerateSchedule(id);
+    }
 }

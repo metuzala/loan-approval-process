@@ -45,6 +45,14 @@ public class LoanApplicationService {
         return loanApplicationRepository.save(application);
     }
 
+    public void regenerateSchedule(Long id) {
+        LoanApplication application = getApplication(id);
+        if (application.getStatus() != LoanStatus.IN_REVIEW) {
+            throw new BusinessException("Cannot regenerate schedule with status: " + application.getStatus());
+        }
+        paymentScheduleService.generateSchedule(application);
+    }
+
     public LoanApplication submitApplication(CreateLoanApplicationRequest request) {
         if (loanApplicationRepository.existsByPersonalCodeAndStatusIn(
                 request.getPersonalCode(),
