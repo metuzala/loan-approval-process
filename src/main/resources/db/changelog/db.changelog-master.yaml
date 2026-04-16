@@ -170,3 +170,43 @@ databaseChangeLog:
             columns:
               - column:
                   name: loan_application_id
+
+  - changeSet:
+      id: 3-create-system-parameter-table
+      author: metudev
+      changes:
+        - createTable:
+            tableName: system_parameter
+            columns:
+              - column:
+                  name: param_key
+                  type: VARCHAR(50)
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_system_parameter
+                    nullable: false
+              - column:
+                  name: param_value
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+
+        - insert:
+            tableName: system_parameter
+            columns:
+              - column:
+                  name: param_key
+                  value: EURIBOR_RATE
+              - column:
+                  name: param_value
+                  value: "3.500"
+
+        - insert:
+            tableName: system_parameter
+            columns:
+              - column:
+                  name: param_key
+                  value: MAX_AGE_LIMIT
+              - column:
+                  name: param_value
+                  value: "70"

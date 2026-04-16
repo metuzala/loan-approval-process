@@ -31,7 +31,6 @@ public class CreateLoanApplicationRequest {
     @DecimalMin(value = "0.0", inclusive = true)
     private BigDecimal interestMargin;
 
-    @NotNull
     @DecimalMin(value = "0.0", inclusive = true)
     private BigDecimal baseInterestRate;
 

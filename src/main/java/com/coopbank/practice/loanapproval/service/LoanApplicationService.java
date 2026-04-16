@@ -8,7 +8,6 @@ import com.coopbank.practice.loanapproval.exception.BusinessException;
 import com.coopbank.practice.loanapproval.exception.NotFoundException;
 import com.coopbank.practice.loanapproval.repository.LoanApplicationRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -20,9 +19,7 @@ public class LoanApplicationService {
     private final LoanApplicationRepository loanApplicationRepository;
     private final PersonalCodeService personalCodeService;
     private final PaymentScheduleService paymentScheduleService;
-
-    @Value("${loan.max-age}")
-    private int maxAge;
+    private final SystemParameterService systemParameterService;
 
     public LoanApplication getApplication(Long id) {
         return loanApplicationRepository.findById(id)
@@ -61,12 +58,16 @@ public class LoanApplicationService {
         application.setPersonalCode(request.getPersonalCode());
         application.setLoanPeriodMonths(request.getLoanPeriodMonths());
         application.setInterestMargin(request.getInterestMargin());
-        application.setBaseInterestRate(request.getBaseInterestRate());
+        application.setBaseInterestRate(
+                request.getBaseInterestRate() != null
+                        ? request.getBaseInterestRate()
+                        : systemParameterService.getEuriborRate()
+        );
         application.setLoanAmount(request.getLoanAmount());
 
         int age = PersonalCodeService.CalculateAge(request.getPersonalCode());
 
-        if (age > maxAge) {
+        if (age > systemParameterService.getMaxAge()) {
             application.setStatus(LoanStatus.REJECTED);
             application.setRejectionReason(RejectionReason.CUSTOMER_TOO_OLD);
             return loanApplicationRepository.save(application);

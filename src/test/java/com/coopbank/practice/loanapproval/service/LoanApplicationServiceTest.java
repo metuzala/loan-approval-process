@@ -14,7 +14,8 @@ import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.test.util.ReflectionTestUtils;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.math.BigDecimal;
 
@@ -28,6 +29,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 class LoanApplicationServiceTest {
 
     @Mock
@@ -40,12 +42,15 @@ class LoanApplicationServiceTest {
     @Mock
     private PaymentScheduleService paymentScheduleService;
 
+    @Mock
+    private SystemParameterService systemParameterService;
+
     @InjectMocks
     private LoanApplicationService loanApplicationService;
 
     @BeforeEach
     void setUp() {
-        ReflectionTestUtils.setField(loanApplicationService, "maxAge", 70);
+        when(systemParameterService.getMaxAge()).thenReturn(70);
     }
 
     private CreateLoanApplicationRequest validRequest() {
@@ -126,7 +131,7 @@ class LoanApplicationServiceTest {
 
     @Test
     void configurableMaxAge_rejectsAtCustomLimit() {
-        ReflectionTestUtils.setField(loanApplicationService, "maxAge", 60);
+        when(systemParameterService.getMaxAge()).thenReturn(60);
         try (MockedStatic<PersonalCodeService> mocked = Mockito.mockStatic(PersonalCodeService.class)) {
             mocked.when(() -> PersonalCodeService.CalculateAge(anyString())).thenReturn(61);
             when(loanApplicationRepository.existsByPersonalCodeAndStatusIn(anyString(), anyList())).thenReturn(false);
