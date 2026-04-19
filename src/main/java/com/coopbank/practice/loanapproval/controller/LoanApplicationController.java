@@ -25,6 +25,13 @@ public class LoanApplicationController {
     private final LoanApplicationMapper loanApplicationMapper;
     private final PaymentScheduleMapper paymentScheduleMapper;
 
+    @GetMapping
+    public List<LoanApplicationResponse> getAll() {
+        return loanApplicationService.getAllApplications().stream()
+                .map(loanApplicationMapper::toResponse)
+                .toList();
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public LoanApplicationResponse create(@Valid @RequestBody CreateLoanApplicationRequest request) {

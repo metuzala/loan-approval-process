@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Coop Bank – Loan Application</title>
+  <link rel="stylesheet" href="https://unpkg.com/xp.css">
+  <style>
+    body { background: teal; display: flex; justify-content: center; padding: 40px; font-family: sans-serif; }
+    .window { width: 560px; }
+    fieldset { margin-bottom: 8px; }
+    label { display: block; margin-bottom: 6px; }
+    input { width: 100%; box-sizing: border-box; }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    th, td { border: 1px solid #999; padding: 3px 6px; text-align: left; }
+    th { background: #000080; color: #fff; }
+    .msg-ok { color: green; font-weight: bold; }
+    .msg-err { color: red; font-weight: bold; }
+    .IN_REVIEW { color: navy; }
+    .APPROVED { color: green; }
+    .REJECTED { color: red; }
+  </style>
+</head>
+<body>
+<div class="window">
+  <div class="title-bar">
+    <div class="title-bar-text">Coop Bank – Loan Application</div>
+    <div class="title-bar-controls">
+      <button aria-label="Minimize"></button>
+      <button aria-label="Maximize"></button>
+      <button aria-label="Close"></button>
+    </div>
+  </div>
+  <div class="window-body">
+    <section class="tabs">
+      <menu role="tablist" aria-label="Customer Actions">
+        <button role="tab" aria-selected="true" aria-controls="tab-submit">Submit Application</button>
+        <button role="tab" aria-controls="tab-status">Check Status</button>
+      </menu>
+
+      <article role="tabpanel" id="tab-submit">
+        <form id="submitForm">
+          <fieldset>
+            <legend>Personal Information</legend>
+            <label>First Name<input type="text" name="firstName" maxlength="32" required></label>
+            <label>Last Name<input type="text" name="lastName" maxlength="32" required></label>
+            <label>Personal Code<input type="text" name="personalCode" minlength="11" maxlength="11" required></label>
+          </fieldset>
+          <fieldset>
+            <legend>Loan Details</legend>
+            <label>Loan Amount (min €5000)<input type="number" name="loanAmount" min="5000" step="1" required></label>
+            <label>Period in Months (6–360)<input type="number" name="loanPeriodMonths" min="6" max="360" required></label>
+            <label>Interest Margin (%)<input type="number" name="interestMargin" min="0" step="0.001" required></label>
+            <label>Base Interest Rate (%)<input type="number" name="baseInterestRate" min="0" step="0.001"></label>
+          </fieldset>
+          <button type="submit">Submit Application</button>
+          <a href="/admin"><button type="button">Admin View</button></a>
+        </form>
+        <div id="submitResult" style="margin-top:8px"></div>
+      </article>
+
+      <article role="tabpanel" id="tab-status" hidden>
+        <fieldset>
+          <legend>Application Search</legend>
+          <label>Application ID <input type="number" id="lookupId" min="1" style="width:120px"></label>
+          <button id="lookupBtn">Check Status</button>
+        </fieldset>
+        <div id="statusResult"></div>
+        <div id="scheduleResult" style="margin-top:8px"></div>
+      </article>
+    </section>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll('[role="tab"]').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('[role="tab"]').forEach(t => t.setAttribute('aria-selected', 'false'));
+      document.querySelectorAll('[role="tabpanel"]').forEach(p => { p.hidden = true; });
+
+      // unhide selected tab
+      tab.setAttribute('aria-selected', 'true');
+      document.getElementById(tab.getAttribute('aria-controls')).hidden = false;
+    });
+  });
+
+  document.getElementById('submitForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.target;
+    const body = {
+      firstName: f.firstName.value,
+      lastName: f.lastName.value,
+      personalCode: f.personalCode.value,
+      loanAmount: parseFloat(f.loanAmount.value),
+      loanPeriodMonths: parseInt(f.loanPeriodMonths.value),
+      interestMargin: parseFloat(f.interestMargin.value),
+    };
+    if (f.baseInterestRate.value) body.baseInterestRate = parseFloat(f.baseInterestRate.value);
+
+    const res = await fetch('/api/loan-applications', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    const el = document.getElementById('submitResult');
+    if (res.ok) {
+      el.innerHTML = `<p class="msg-ok">Application submitted. ID: <strong>${data.id}</strong> — Status:
+        <span class="${data.status}">${data.status}</span>${data.rejectionReason ? ` (${data.rejectionReason})` : ''}</p>`;
+      f.reset();
+    } else {
+      el.innerHTML = `<p class="msg-err">${data.message || 'Submit failed.'}</p>`;
+    }
+  });
+
+  document.getElementById('lookupBtn').addEventListener('click', async () => {
+    const id = document.getElementById('lookupId').value;
+    if (!id) return;
+
+    const [applicationResult, paymentScheuleResult] = await Promise.all([
+      fetch(`/api/loan-applications/${id}`),
+      fetch(`/api/loan-applications/${id}/payment-schedule`)
+    ]);
+
+    const statusEl = document.getElementById('statusResult');
+    const schedEl = document.getElementById('scheduleResult');
+
+    if (!applicationResult.ok) {
+      statusEl.innerHTML = `<p class="msg-err">Application not found.</p>`;
+      schedEl.innerHTML = '';
+      return;
+    }
+
+    const app = await applicationResult.json();
+    statusEl.innerHTML = `
+      <fieldset>
+        <legend>Application #${app.id}</legend>
+        <p><strong>Name:</strong> ${app.firstName} ${app.lastName}</p>
+        <p><strong>Personal Code:</strong> ${app.personalCode}</p>
+        <p><strong>Amount:</strong> €${app.loanAmount} for ${app.loanPeriodMonths} months</p>
+        <p><strong>Rate:</strong> ${app.baseInterestRate}% base + ${app.interestMargin}% margin</p>
+        <p><strong>Status:</strong> <span class="${app.status}">${app.status}</span>${app.rejectionReason ? ' — ' + app.rejectionReason : ''}</p>
+      </fieldset>`;
+
+    if (paymentScheuleResult.ok) {
+      const sched = await paymentScheuleResult.json();
+      if (sched.length === 0) {
+          schedEl.innerHTML = '<p>No payment schedule.</p>';
+          return;
+      }
+        schedEl.innerHTML = `<fieldset><legend>Payment Schedule</legend>
+        <div style="max-height:220px;overflow-y:auto">
+          <table>
+            <thead><tr><th>#</th><th>Date</th><th>Payment</th><th>Principal</th><th>Interest</th><th>Balance</th></tr></thead>
+            <tbody>${sched.map(e => `<tr>
+              <td>${e.installmentNumber}</td><td>${e.paymentDate}</td>
+              <td>€${e.monthlyPayment}</td><td>€${e.principalPart}</td>
+              <td>€${e.interestPart}</td><td>€${e.remainingBalance}</td>
+            </tr>`).join('')}</tbody>
+          </table>
+        </div></fieldset>`;
+    }
+  });
+</script>
+</body>
+</html>

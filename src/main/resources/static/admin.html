@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Coop Bank – Loan Review</title>
+  <link rel="stylesheet" href="https://unpkg.com/xp.css">
+  <style>
+    body { background: teal; display: flex; justify-content: center; padding: 40px; font-family: sans-serif; }
+    .window { width: 860px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { border: 1px solid #999; padding: 4px 6px; text-align: left; vertical-align: middle; }
+    th { background: #000080; color: #fff; }
+    tr { background: #f0f0f0; }
+    .IN_REVIEW { color: navy; font-weight: bold; }
+    .APPROVED { color: green; font-weight: bold; }
+    .REJECTED { color: red; font-weight: bold; }
+    .actions { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+    button { cursor: pointer; }
+    #message { margin: 8px 0; font-weight: bold; }
+    .msg-ok { color: green; }
+    .msg-err { color: red; }
+  </style>
+</head>
+<body>
+<div class="window">
+  <div class="title-bar">
+    <div class="title-bar-text">Coop Bank – Loan Review (Admin)</div>
+    <div class="title-bar-controls">
+      <button aria-label="Minimize"></button>
+      <button aria-label="Maximize"></button>
+      <button aria-label="Close"></button>
+    </div>
+  </div>
+  <div class="window-body">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px">
+      <strong>Loan Applications</strong>
+      <div style="display:flex; gap:4px">
+        <a href="/"><button type="button">Customer View</button></a>
+        <button id="refreshBtn">Refresh</button>
+      </div>
+    </div>
+    <div id="message"></div>
+    <div style="max-height:520px;overflow-y:auto">
+      <table id="appTable">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Personal Code</th>
+            <th>Amount</th>
+            <th>Period</th>
+            <th>Rate</th>
+            <th>Status</th>
+            <th>Rejection Reason</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="applicationBody">
+          <tr><td colspan="9">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  async function load() {
+    const res = await fetch('/api/loan-applications');
+    const apps = await res.json();
+    const tbody = document.getElementById('applicationBody');
+    if (!apps.length) {
+      tbody.innerHTML = '<tr><td colspan="9">No applications found.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = apps.map(app => `
+      <tr id="row-${app.id}">
+        <td>${app.id}</td>
+        <td>${app.firstName} ${app.lastName}</td>
+        <td>${app.personalCode}</td>
+        <td>€${app.loanAmount}</td>
+        <td>${app.loanPeriodMonths} mo</td>
+        <td>${app.baseInterestRate}% + ${app.interestMargin}%</td>
+        <td><span class="${app.status}">${app.status}</span></td>
+        <td>${app.rejectionReason || '—'}</td>
+        <td>${getActionsHtml(app)}</td>
+      </tr>
+    `).join('');
+
+    document.querySelectorAll('.btn-approve').forEach(btn => {
+      btn.addEventListener('click', () => approve(btn.dataset.id));
+    });
+    document.querySelectorAll('.btn-reject').forEach(btn => {
+      btn.addEventListener('click', () => reject(btn.dataset.id, btn.previousElementSibling.value));
+    });
+    document.querySelectorAll('.btn-regenerate').forEach(btn => {
+      btn.addEventListener('click', () => regenerate(btn.dataset.id));
+    });
+  }
+
+  function getActionsHtml(app) {
+    if (app.status !== 'IN_REVIEW') return '—';
+
+    // buttons to approve or reject application
+    return `<div class="actions">
+      <button class="btn-approve" data-id="${app.id}">Approve</button>
+      <select class="reason-select">
+        <option value="MANUAL_REJECTION">Manual rejection</option>
+        <option value="CUSTOMER_TOO_OLD">Customer too old</option>
+      </select>
+      <button class="btn-reject" data-id="${app.id}">Reject</button>
+      <button class="btn-regenerate" data-id="${app.id}">Regenerate Schedule</button>
+    </div>`;
+  }
+
+  async function approve(id) {
+    const res = await fetch(`/api/loan-applications/${id}/approve`, { method: 'POST' });
+    const data = await res.json();
+    showMessage(res.ok, res.ok ? `Application #${id} approved.` : data.message);
+    if (res.ok) load();
+  }
+
+  async function reject(id, reason) {
+    const res = await fetch(`/api/loan-applications/${id}/reject`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rejectionReason: reason })
+    });
+    const data = await res.json();
+    showMessage(res.ok, res.ok ? `Application #${id} rejected.` : data.message);
+    if (res.ok) load();
+  }
+
+  async function regenerate(id) {
+    const res = await fetch(`/api/loan-applications/${id}/regenerate-schedule`, { method: 'POST' });
+    showMessage(res.ok, res.ok ? `Schedule #${id} regenerated.` : 'Regeneration failed.');
+  }
+
+  function showMessage(ok, text) {
+    const el = document.getElementById('message');
+    el.textContent = text;
+    el.className = ok ? 'msg-ok' : 'msg-err';
+  }
+
+  document.getElementById('refreshBtn').addEventListener('click', load);
+  load();
+</script>
+</body>
+</html>

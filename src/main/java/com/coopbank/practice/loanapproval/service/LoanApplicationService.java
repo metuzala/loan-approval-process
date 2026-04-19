@@ -21,6 +21,10 @@ public class LoanApplicationService {
     private final PaymentScheduleService paymentScheduleService;
     private final SystemParameterService systemParameterService;
 
+    public List<LoanApplication> getAllApplications() {
+        return loanApplicationRepository.findAllByOrderByIdDesc();
+    }
+
     public LoanApplication getApplication(Long id) {
         return loanApplicationRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Loan application not found: " + id));
